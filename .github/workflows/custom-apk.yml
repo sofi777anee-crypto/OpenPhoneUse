@@ -1,6 +1,8 @@
 name: Custom APK
 
 on:
+  push:
+    branches: [support-responses-api]
   workflow_dispatch:
 
 permissions:
