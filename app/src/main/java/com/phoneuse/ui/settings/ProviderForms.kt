@@ -48,6 +48,7 @@ import com.phoneuse.ui.theme.PuDialog
 import com.phoneuse.ui.theme.pu
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -188,15 +189,30 @@ internal fun CompatibleServerFields(settings: SettingsStore, http: OkHttpClient,
     var checking by remember { mutableStateOf(false) }
     var urlError by remember { mutableStateOf<String?>(null) }
     var offerAnyway by remember { mutableStateOf(false) }
+    var api by remember { mutableStateOf(CompatibleEndpoints.Api.CHAT_COMPLETIONS) }
     LaunchedEffect(Unit) {
         val (url, key) = settings.compatibleCredentials()
+        api = settings.compatibleApi.first()
         if (urlText == account.compatibleBaseUrl && keyText.isEmpty()) {
             urlText = url
             keyText = key
         }
     }
     val preset = CompatibleEndpoints.PRESETS.firstOrNull { it.baseUrl == urlText.trim() }
-    SmallBody(tr("Any server with an OpenAI-style API. The model must support tool calling and read images: the model always gets screenshots.", "OpenAI 방식 API를 쓰는 서버면 연결할 수 있어요. 모델이 도구 호출과 이미지 읽기를 지원해야 해요(화면 캡처를 항상 보내요)."))
+    SmallBody(tr("Choose the API format your server supports. The model must support tool calling and read images: the model always gets screenshots.", "서버가 지원하는 API 형식을 선택하세요. 모델은 도구 호출과 이미지 읽기를 지원해야 해요(화면 캡처를 항상 보내요)."))
+    Text(tr("API format", "API 형식"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ChipButton(
+            tr("Chat Completions", "Chat Completions"),
+            { api = CompatibleEndpoints.Api.CHAT_COMPLETIONS; saved = false },
+            kind = if (api == CompatibleEndpoints.Api.CHAT_COMPLETIONS) ChipKind.PRIMARY else ChipKind.QUIET,
+        )
+        ChipButton(
+            tr("Responses API", "Responses API"),
+            { api = CompatibleEndpoints.Api.RESPONSES; saved = false },
+            kind = if (api == CompatibleEndpoints.Api.RESPONSES) ChipKind.PRIMARY else ChipKind.QUIET,
+        )
+    }
     val (hosted, onPhone) = CompatibleEndpoints.PRESETS.partition { it.needsKey }
     for ((title, group) in listOf(tr("Online services", "온라인 서비스") to hosted, tr("On this phone", "이 폰에서 실행") to onPhone)) {
         Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
@@ -237,7 +253,7 @@ internal fun CompatibleServerFields(settings: SettingsStore, http: OkHttpClient,
                             return@launch
                         }
                     } else emptyList()
-                    settings.saveCompatibleServer(parsed.baseUrl, entered)
+                    settings.saveCompatibleServer(parsed.baseUrl, entered, api)
                     if (settings.compatibleCredentials() != (parsed.baseUrl to entered)) {
                         urlError = tr("Could not read back the saved server and key. Save again.", "저장한 서버와 키를 다시 읽지 못했어요. 다시 저장해 주세요.")
                         return@launch

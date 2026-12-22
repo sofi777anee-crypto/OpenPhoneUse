@@ -15,6 +15,7 @@ class CompatibleEndpointsTest {
     }
 
     @Test fun aPastedEndpointIsCutBackToTheBase() {
+        assertEquals(Parsed.Ok("https://llm.example.com/v1/"), CompatibleEndpoints.parse("https://llm.example.com/v1/responses?x=1#y"))
         assertEquals(Parsed.Ok("https://api.groq.com/openai/v1/"), CompatibleEndpoints.parse("https://api.groq.com/openai/v1/chat/completions"))
         assertEquals(Parsed.Ok("https://api.groq.com/openai/v1/"), CompatibleEndpoints.parse("https://api.groq.com/openai/v1/models?x=1#y"))
     }

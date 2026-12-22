@@ -3,11 +3,14 @@ package com.phoneuse.app
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * The "OpenAI-compatible" provider ([AuthMode.COMPATIBLE]): any server that speaks Chat Completions, reached at a
+ * The "OpenAI-compatible" provider ([AuthMode.COMPATIBLE]): a Chat Completions or Responses server, reached at a
  * base URL the user enters or picks from [PRESETS]. Plain http is allowed only for this phone itself (and the
  * emulator's host), the hosts res/xml/network_security_config.xml lets through; anything else needs https.
  */
 object CompatibleEndpoints {
+    /** Wire format spoken by a user-configured OpenAI-compatible server. */
+    enum class Api { CHAT_COMPLETIONS, RESPONSES }
+
     /** A known server: [baseUrl] ends with a slash; [needsKey] false for local servers that take none. */
     data class Preset(val name: String, val baseUrl: String, val needsKey: Boolean = true)
 
@@ -60,7 +63,7 @@ object CompatibleEndpoints {
 
     /**
      * [raw] as a base URL ending with a slash: trimmed, a pasted `…/chat/completions` or `…/models` cut back to
-     * the base, query and fragment dropped.
+     * the base (also accepts `…/responses`), query and fragment dropped.
      */
     fun parse(raw: String): Parsed {
         val text = raw.trim()
@@ -70,7 +73,7 @@ object CompatibleEndpoints {
         val segments = url.pathSegments.filter { it.isNotEmpty() }.toMutableList()
         when {
             segments.takeLast(2) == listOf("chat", "completions") -> repeat(2) { segments.removeAt(segments.lastIndex) }
-            segments.lastOrNull() == "models" -> segments.removeAt(segments.lastIndex)
+            segments.lastOrNull() in setOf("models", "responses") -> segments.removeAt(segments.lastIndex)
         }
         val path = segments.joinToString("/") { it }
         val base = url.newBuilder().query(null).fragment(null).encodedPath("/" + if (path.isEmpty()) "" else "$path/").build()

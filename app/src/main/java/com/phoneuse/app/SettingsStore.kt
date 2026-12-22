@@ -78,6 +78,9 @@ class SettingsStore internal constructor(
         return ModelSelection(
             mode, ModelProviders.chosenModel(prefs, mode), ModelProviders.lightModel(prefs, mode),
             if (mode == AuthMode.COMPATIBLE) prefs[COMPATIBLE_BASE_URL].orEmpty() else "",
+            if (mode == AuthMode.COMPATIBLE) prefs[COMPATIBLE_API]?.let { value ->
+                CompatibleEndpoints.Api.entries.firstOrNull { it.name == value }
+            } ?: CompatibleEndpoints.Api.CHAT_COMPLETIONS else CompatibleEndpoints.Api.CHAT_COMPLETIONS,
         )
     }
 
@@ -95,6 +98,10 @@ class SettingsStore internal constructor(
 
     /** [AuthMode.COMPATIBLE]'s server, a base URL ending with a slash; empty until one is saved. */
     val compatibleBaseUrl: Flow<String> = store.data.map { it[COMPATIBLE_BASE_URL] ?: "" }
+    val compatibleApi: Flow<CompatibleEndpoints.Api> = store.data.map { prefs ->
+        prefs[COMPATIBLE_API]?.let { value -> CompatibleEndpoints.Api.entries.firstOrNull { it.name == value } }
+            ?: CompatibleEndpoints.Api.CHAT_COMPLETIONS
+    }
 
     // Remember manual choices per normalized endpoint. Never retain old credentials or catalog guesses.
     private fun serverPin(url: String): Preferences.Key<String> {
@@ -102,11 +109,12 @@ class SettingsStore internal constructor(
         return stringPreferencesKey("model_server_" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(digest))
     }
 
-    suspend fun saveCompatibleServer(baseUrl: String, apiKey: String) {
+    suspend fun saveCompatibleServer(baseUrl: String, apiKey: String, api: CompatibleEndpoints.Api = CompatibleEndpoints.Api.CHAT_COMPLETIONS) {
         val key = secretKey(ModelProviders.KEY_COMPATIBLE)
         val sealed = apiKey.trim().takeIf { it.isNotEmpty() }?.let { sealSecret(it) }
         store.edit { prefs ->
             if (sealed == null) prefs.remove(key) else prefs[key] = sealed
+            prefs[COMPATIBLE_API] = api.name
             val previous = prefs[COMPATIBLE_BASE_URL]
             if (previous == baseUrl) return@edit
             val currentPin = ModelProviders.modelPref(AuthMode.COMPATIBLE)
@@ -124,6 +132,7 @@ class SettingsStore internal constructor(
         store.edit { prefs ->
             prefs.remove(secretKey(ModelProviders.KEY_COMPATIBLE))
             prefs.remove(COMPATIBLE_BASE_URL)
+            prefs.remove(COMPATIBLE_API)
             prefs.remove(ModelProviders.modelPref(AuthMode.COMPATIBLE))
             prefs.remove(ModelProviders.autoPref(AuthMode.COMPATIBLE))
             prefs.remove(ModelProviders.autoLightPref(AuthMode.COMPATIBLE))
@@ -452,6 +461,7 @@ class SettingsStore internal constructor(
         private val PLAN_PAUSED_UNTIL = longPreferencesKey("plan_paused_until")
         private val AUTH_MODE = stringPreferencesKey("auth_mode")
         private val COMPATIBLE_BASE_URL = stringPreferencesKey("compatible_base_url")
+        private val COMPATIBLE_API = stringPreferencesKey("compatible_api")
         private val FAST_MODE = booleanPreferencesKey("fast_mode")
         private val THEME = stringPreferencesKey("theme_mode")
         private val WEB_SEARCH = booleanPreferencesKey("web_search")

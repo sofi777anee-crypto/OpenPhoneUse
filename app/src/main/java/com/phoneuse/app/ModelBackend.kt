@@ -1,6 +1,7 @@
 package com.phoneuse.app
 
 import com.phoneuse.auth.ApiKeyAuth
+import com.phoneuse.auth.CompatibleResponsesAuth
 import com.phoneuse.auth.SettingsPlanStore
 import com.phoneuse.model.ChatCompletionsClient
 import com.phoneuse.model.ClaudeClient
@@ -12,7 +13,13 @@ import com.phoneuse.usage.PlanLimitsFeed
 import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 
-data class ModelSelection(val mode: AuthMode, val main: String, val light: String?, val baseUrl: String = "") {
+data class ModelSelection(
+    val mode: AuthMode,
+    val main: String,
+    val light: String?,
+    val baseUrl: String = "",
+    val compatibleApi: CompatibleEndpoints.Api = CompatibleEndpoints.Api.CHAT_COMPLETIONS,
+) {
     val quick: String get() = light ?: main
 }
 
@@ -43,6 +50,15 @@ sealed interface ModelBackend {
         override fun client(options: ModelOptions, http: OkHttpClient): ModelClient =
             ChatCompletionsClient(endpoint, apiKey, options.copy(fast = false, webSearch = false), http)
     }
+
+    class CompatibleResponses(override val selection: ModelSelection, private val apiKey: String) : ModelBackend {
+        override fun client(options: ModelOptions, http: OkHttpClient): ModelClient =
+            OpenAiResponsesClient(
+                CompatibleResponsesAuth(selection.baseUrl, apiKey),
+                options.copy(fast = false, webSearch = false, useSocket = false),
+                http,
+            )
+    }
 }
 
 /**
@@ -61,6 +77,9 @@ internal suspend fun SettingsStore.chosenBackend(planAuth: ModelAuth): ModelBack
         }
         AuthMode.COMPATIBLE -> compatibleCredentials().takeIf { (base, _) ->
             base.isNotBlank() && base == selected.baseUrl && selected.main.isNotBlank()
-        }?.let { (base, key) -> ModelBackend.Chat(selected, ModelProviders.compatibleEndpoint(base), key) }
+        }?.let { (base, key) ->
+            if (selected.compatibleApi == CompatibleEndpoints.Api.RESPONSES) ModelBackend.CompatibleResponses(selected, key)
+            else ModelBackend.Chat(selected, ModelProviders.compatibleEndpoint(base), key)
+        }
     }
 }

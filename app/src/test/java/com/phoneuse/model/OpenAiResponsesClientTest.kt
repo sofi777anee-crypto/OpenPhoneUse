@@ -74,6 +74,24 @@ class OpenAiResponsesClientTest {
     private fun bodyOf(req: okhttp3.mockwebserver.RecordedRequest) =
         Json.parseToJsonElement(req.body.readUtf8()).jsonObject
 
+    @Test fun compatibleBackendUsesCustomResponsesEndpointAndKey() = runBlocking {
+        server.enqueue(ok())
+        val selection = com.phoneuse.app.ModelSelection(
+            com.phoneuse.app.AuthMode.COMPATIBLE, "custom-model", null,
+            server.url("/custom/v1/").toString(), com.phoneuse.app.CompatibleEndpoints.Api.RESPONSES,
+        )
+        val backend = com.phoneuse.app.ModelBackend.CompatibleResponses(selection, "custom-key")
+        backend.client(ModelOptions("custom-model", fast = true, effort = "low", webSearch = true), http)
+            .next("help", listOf(InputItem.UserText("hi")), listOf(tool))
+        val req = server.takeRequest()
+        assertEquals("/custom/v1/responses", req.path)
+        assertEquals("Bearer custom-key", req.getHeader("Authorization"))
+        val body = bodyOf(req)
+        assertEquals("custom-model", body["model"]!!.jsonPrimitive.content)
+        assertFalse(body.containsKey("service_tier"))
+        assertEquals(1, body["tools"]!!.jsonArray.size)
+    }
+
     @Test fun sendsRequestShape() = runBlocking {
         server.enqueue(ok())
         client().next(

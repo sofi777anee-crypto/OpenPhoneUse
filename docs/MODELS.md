@@ -13,6 +13,12 @@ By default GPT-6.3 Astra makes the decisions with fast mode on, and a lighter he
 
 ## Cost
 
+### Custom server API format
+
+In the custom server connection form, choose **Chat Completions** (the default for existing settings) or **Responses API** before saving. Use Responses for gateways that reject `/chat/completions` and require `/responses`. Enter the base URL, such as `https://example.com/v1/`; a pasted `/responses` URL is normalized automatically. Both formats use the server's `/models` catalog. Selecting a format does not test inference or guarantee that every model supports images and tools. Hosted web search, priority tier and WebSocket transport remain disabled for custom servers.
+
+The **Custom APK** GitHub Actions workflow builds a debug-signed installable APK and uploads it as an artifact after tests and lint pass. This is a development build, not an official release; its signature differs from the official app.
+
 The app is free and MIT-licensed. Model usage is paid to your provider: signing in with ChatGPT uses your ChatGPT plan's usage, and an API key is billed per token. Fast mode uses OpenAI's priority tier, so it uses your plan faster or can cost more on the API.
 
 ## Web search

@@ -58,4 +58,26 @@ class ProviderSettingsTest {
         settings.dropRetiredPrefs()
         assertFalse(prefs.state.value.contains(stringPreferencesKey("screen_content")))
     }
+
+    @Test fun compatibleProtocolDefaultsToChatAndCanSwitchWithoutLosingModel() = runBlocking {
+        assertEquals(CompatibleEndpoints.Api.CHAT_COMPLETIONS, settings.compatibleApi.first())
+        val base = "https://a.example/v1/"
+        settings.saveCompatibleServer(base, "key", CompatibleEndpoints.Api.RESPONSES)
+        settings.setModel("custom-model", AuthMode.COMPATIBLE)
+        settings.setAuthMode(AuthMode.COMPATIBLE)
+        assertEquals(CompatibleEndpoints.Api.RESPONSES, settings.modelSelection().compatibleApi)
+        assertTrue(settings.chosenBackend(UnusedAuth) is ModelBackend.CompatibleResponses)
+        settings.saveCompatibleServer(base, "key", CompatibleEndpoints.Api.CHAT_COMPLETIONS)
+        assertEquals("custom-model", settings.modelSelection().main)
+        assertTrue(settings.chosenBackend(UnusedAuth) is ModelBackend.Chat)
+        settings.clearCompatibleServer()
+        assertEquals(CompatibleEndpoints.Api.CHAT_COMPLETIONS, settings.compatibleApi.first())
+    }
+
+    private object UnusedAuth : com.phoneuse.model.ModelAuth {
+        override val baseUrl = "https://unused.example/v1/"
+        override val unauthorizedMessage = "unused"
+        override suspend fun headers() = emptyMap<String, String>()
+        override suspend fun onUnauthorized() = false
+    }
 }
